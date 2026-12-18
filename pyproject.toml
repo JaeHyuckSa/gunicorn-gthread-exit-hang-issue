@@ -1,0 +1,7 @@
+[project]
+name = "gunicorn-gthread-exit-hang"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "gunicorn>=23",
+]
