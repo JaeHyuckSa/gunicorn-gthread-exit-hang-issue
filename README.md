@@ -4,7 +4,11 @@ Reproduction: a gunicorn `gthread` worker restarted by `max_requests` while a re
 
 ## Bug
 
-After the grace period, `ThreadWorker.run()` calls `self.tpool.shutdown(wait=False)` and returns (`gunicorn/workers/gthread.py:458`). At interpreter exit, `concurrent.futures` joins the pool threads (`concurrent/futures/thread.py:31`), so the worker waits for the running request and stops calling `notify()`. The master kills it with SIGABRT at `--timeout` and logs `WORKER TIMEOUT`. With `--timeout 0`, the worker does not exit until the request ends. Reproduced on gunicorn 23.0.0 to 27.0.1 with Python 3.12 and 3.14.
+After the grace period, `ThreadWorker.run()` calls `self.tpool.shutdown(wait=False)` and returns (`gunicorn/workers/gthread.py:458`). At interpreter exit, `concurrent.futures` joins the pool threads (`concurrent/futures/thread.py:31`), so the worker waits for the running request and stops calling `notify()`.
+
+- `--timeout N`: master kills the worker with SIGABRT (`WORKER TIMEOUT`)
+- `--timeout 0`: worker does not exit until the request ends
+- Version: gunicorn 23.0.0–27.0.1, Python 3.12, 3.14
 
 ```
 gunicorn 27.0.1, Python 3.14.2, --graceful-timeout 2, --timeout 10
@@ -15,7 +19,7 @@ HANG CONFIRMED
 
 ## Reproduce
 
-Requires Python 3.10+. A client sends the headers of a POST and never sends the body.
+Requires Python 3.10+. Client sends POST headers, never the body.
 
 ```bash
 uv sync
@@ -36,7 +40,7 @@ HANG CONFIRMED
 
 ## Workaround
 
-In the gunicorn config, exit without the join when a request is still running:
+`worker_exit` hook in the gunicorn config:
 
 ```python
 def worker_exit(server, worker):
